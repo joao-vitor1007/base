@@ -1,4 +1,4 @@
-# Easy Eats: serviço base (API Gateway)
+﻿# Easy Eats: serviço base (API Gateway)
 
 O serviço **base** é a porta de entrada única do Easy Eats. O front-end (Painel Super Admin) faz todas as chamadas para o base, que:
 
@@ -179,13 +179,13 @@ Quando o microsserviço está desligado, o gateway recebe uma `ResourceAccessExc
 ### Desenvolvimento
 
 ```powershell
-./mvnw spring-boot:run
+.\mvnw.cmd spring-boot:run
 ```
 
 ### Testes
 
 ```powershell
-./mvnw test
+.\mvnw.cmd test
 ```
 
 ### Docker
