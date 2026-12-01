@@ -1,142 +1,123 @@
 <?xml version="1.0" encoding="UTF-8"?>
+<!--
+  pom.xml do servico BASE (API Gateway do Easy Eats).
+
+  O Maven le este arquivo para saber:
+    - qual versao do Spring Boot usar (bloco <parent>);
+    - quais bibliotecas baixar (bloco <dependencies>);
+    - como compilar e empacotar o projeto (bloco <build>).
+
+  O base NAO tem banco de dados nem regras de negocio. Ele so recebe as
+  requisicoes do front-end, confere o token JWT e repassa cada uma para o
+  microsservico certo (user, product ou client). Por isso as dependencias de
+  JPA, PostgreSQL e Lombok que vieram do Spring Initializr foram removidas.
+-->
 <project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
 	xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
 	<modelVersion>4.0.0</modelVersion>
+
+	<!-- Herda configuracoes e versoes padrao do Spring Boot (mesma versao dos outros servicos). -->
 	<parent>
 		<groupId>org.springframework.boot</groupId>
 		<artifactId>spring-boot-starter-parent</artifactId>
 		<version>4.1.1</version>
 		<relativePath/> <!-- lookup parent from repository -->
 	</parent>
+
 	<groupId>com.easyeats</groupId>
 	<artifactId>base</artifactId>
 	<version>0.0.1-SNAPSHOT</version>
-	<name/>
-	<description/>
-	<url/>
-	<licenses>
-		<license/>
-	</licenses>
-	<developers>
-		<developer/>
-	</developers>
-	<scm>
-		<connection/>
-		<developerConnection/>
-		<tag/>
-		<url/>
-	</scm>
+	<name>base</name>
+	<description>API Gateway do Easy Eats: porta de entrada unica para os microsservicos</description>
+
 	<properties>
+		<!-- Mesma versao de Java dos servicos user, product e client. -->
 		<java.version>25</java.version>
+		<!--
+		  Versao do Spring Cloud. A linha 2025.1.x e a compativel com o Spring Boot 4.1
+		  (tabela oficial em https://spring.io/projects/spring-cloud).
+		-->
+		<spring-cloud.version>2025.1.5</spring-cloud.version>
 	</properties>
+
 	<dependencies>
+		<!--
+		  Spring Cloud Gateway (versao Web MVC / Servlet).
+		  E quem faz o roteamento: recebe /api/user/**, /api/product/** e /api/client/**
+		  e encaminha para o servico correspondente. Ja traz o Spring Web MVC e o Tomcat.
+		-->
 		<dependency>
-			<groupId>org.springframework.boot</groupId>
-			<artifactId>spring-boot-starter-data-jpa</artifactId>
-		</dependency>
-		<dependency>
-			<groupId>org.springframework.boot</groupId>
-			<artifactId>spring-boot-starter-security</artifactId>
-		</dependency>
-		<dependency>
-			<groupId>org.springframework.boot</groupId>
-			<artifactId>spring-boot-starter-validation</artifactId>
-		</dependency>
-		<dependency>
-			<groupId>org.springframework.boot</groupId>
-			<artifactId>spring-boot-starter-webmvc</artifactId>
-		</dependency>
-		<dependency>
-			<groupId>org.springdoc</groupId>
-			<artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
-			<version>3.1.0</version>
+			<groupId>org.springframework.cloud</groupId>
+			<artifactId>spring-cloud-starter-gateway-server-webmvc</artifactId>
 		</dependency>
 
+		<!--
+		  Spring Security + OAuth2 Resource Server.
+		  Usado para validar o token JWT emitido pelo servico user antes de deixar a
+		  requisicao passar. "Resource server" e o nome que o Spring da para uma API
+		  que recebe e confere tokens (ela nao emite tokens, so valida).
+		-->
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-security-oauth2-resource-server</artifactId>
+		</dependency>
+
+		<!--
+		  Actuator: expoe /actuator/health, usado para saber se o gateway esta no ar
+		  (por exemplo, no healthcheck do docker compose).
+		-->
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-actuator</artifactId>
+		</dependency>
+
+		<!-- Reinicia a aplicacao automaticamente ao salvar arquivos (so em desenvolvimento). -->
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-devtools</artifactId>
 			<scope>runtime</scope>
 			<optional>true</optional>
 		</dependency>
+
+		<!-- ===================== Dependencias de teste ===================== -->
+
+		<!-- JUnit 5, AssertJ e o suporte do Spring Boot para testes. -->
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
-			<artifactId>spring-boot-docker-compose</artifactId>
-			<scope>runtime</scope>
-			<optional>true</optional>
-		</dependency>
-		<dependency>
-			<groupId>org.postgresql</groupId>
-			<artifactId>postgresql</artifactId>
-			<scope>runtime</scope>
-		</dependency>
-		<dependency>
-			<groupId>org.projectlombok</groupId>
-			<artifactId>lombok</artifactId>
-			<optional>true</optional>
-		</dependency>
-		<dependency>
-			<groupId>org.springframework.boot</groupId>
-			<artifactId>spring-boot-starter-data-jpa-test</artifactId>
+			<artifactId>spring-boot-starter-test</artifactId>
 			<scope>test</scope>
 		</dependency>
+
+		<!-- Utilitarios de teste do Spring Security. -->
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-security-test</artifactId>
 			<scope>test</scope>
 		</dependency>
-		<dependency>
-			<groupId>org.springframework.boot</groupId>
-			<artifactId>spring-boot-starter-validation-test</artifactId>
-			<scope>test</scope>
-		</dependency>
-		<dependency>
-			<groupId>org.springframework.boot</groupId>
-			<artifactId>spring-boot-starter-webmvc-test</artifactId>
-			<scope>test</scope>
-		</dependency>
 	</dependencies>
+
+	<!--
+	  Importa a "lista de versoes" (BOM) do Spring Cloud. Assim nao precisamos
+	  informar a versao de cada dependencia org.springframework.cloud acima.
+	-->
+	<dependencyManagement>
+		<dependencies>
+			<dependency>
+				<groupId>org.springframework.cloud</groupId>
+				<artifactId>spring-cloud-dependencies</artifactId>
+				<version>${spring-cloud.version}</version>
+				<type>pom</type>
+				<scope>import</scope>
+			</dependency>
+		</dependencies>
+	</dependencyManagement>
 
 	<build>
 		<plugins>
+			<!-- Gera o .jar executavel (java -jar target/base-0.0.1-SNAPSHOT.jar). -->
 			<plugin>
 				<groupId>org.springframework.boot</groupId>
 				<artifactId>spring-boot-maven-plugin</artifactId>
-			</plugin>
-			<plugin>
-				<groupId>org.apache.maven.plugins</groupId>
-				<artifactId>maven-compiler-plugin</artifactId>
-				<executions>
-					<execution>
-						<id>default-compile</id>
-						<phase>compile</phase>
-						<goals>
-							<goal>compile</goal>
-						</goals>
-						<configuration>
-							<annotationProcessorPaths>
-								<path>
-									<groupId>org.projectlombok</groupId>
-									<artifactId>lombok</artifactId>
-								</path>
-							</annotationProcessorPaths>
-						</configuration>
-					</execution>
-					<execution>
-						<id>default-testCompile</id>
-						<phase>test-compile</phase>
-						<goals>
-							<goal>testCompile</goal>
-						</goals>
-						<configuration>
-							<annotationProcessorPaths>
-								<path>
-									<groupId>org.projectlombok</groupId>
-									<artifactId>lombok</artifactId>
-								</path>
-							</annotationProcessorPaths>
-						</configuration>
-					</execution>
-				</executions>
 			</plugin>
 		</plugins>
 	</build>

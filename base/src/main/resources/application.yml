@@ -1,0 +1,85 @@
+# =============================================================================
+# Configuração do serviço BASE (API Gateway do Easy Eats)
+#
+# Usamos YAML em vez de .properties porque a lista de rotas fica mais legível.
+# Todo valor no formato ${VARIAVEL:padrão} pode ser trocado por variável de
+# ambiente sem alterar este arquivo. Exemplo no PowerShell:
+#   $env:PRODUCT_SERVICE_URL="http://localhost:9000"; ./mvnw spring-boot:run
+# =============================================================================
+
+server:
+  # Convenção de portas do projeto: gateway 8080, user 8081, product 8082, client 8084.
+  port: ${SERVER_PORT:8080}
+
+spring:
+  application:
+    name: base
+
+  cloud:
+    gateway:
+      server:
+        webmvc:
+          # ---------------------------------------------------------------------
+          # ROTAS: cada rota diz "se o caminho começar com X, mande para o serviço Y".
+          #
+          # O filtro StripPrefix=2 remove as duas primeiras partes do caminho antes
+          # de repassar. Exemplo:
+          #   front-end chama  GET http://gateway:8080/api/product/categories
+          #   gateway repassa  GET http://localhost:8082/categories
+          # Assim nenhum microsserviço precisa saber que existe o prefixo /api/...
+          #
+          # O cabeçalho Authorization (token JWT) é repassado sem alteração.
+          # ---------------------------------------------------------------------
+          routes:
+            - id: user-service
+              uri: ${USER_SERVICE_URL:http://localhost:8081}
+              predicates:
+                - Path=/api/user/**
+              filters:
+                - StripPrefix=2
+
+            - id: product-service
+              uri: ${PRODUCT_SERVICE_URL:http://localhost:8082}
+              predicates:
+                - Path=/api/product/**
+              filters:
+                - StripPrefix=2
+
+            - id: client-service
+              uri: ${CLIENT_SERVICE_URL:http://localhost:8084}
+              predicates:
+                - Path=/api/client/**
+              filters:
+                - StripPrefix=2
+
+# -----------------------------------------------------------------------------
+# Configurações próprias do Easy Eats (lidas pela classe GatewayProperties).
+# -----------------------------------------------------------------------------
+easyeats:
+  gateway:
+    # Mesmo segredo (Base64) que o serviço user usa para ASSINAR os tokens.
+    # O gateway usa esse segredo para CONFERIR a assinatura. Se forem diferentes,
+    # todo token será recusado com 401.
+    # O valor padrão é o mesmo padrão de desenvolvimento do serviço user.
+    # Em produção, defina a variável JWT_SECRET nos dois serviços.
+    jwt-secret: ${JWT_SECRET:U+yveIB10NHfNWq8XwIPI9/8Q7iW+RzPNPb3zgAkKgk=}
+
+    # Origens (sites) que podem chamar o gateway direto pelo navegador (CORS).
+    # O painel em desenvolvimento roda em http://localhost:4200.
+    # Para mais de uma origem, separe por vírgula.
+    cors-allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:4200}
+
+    # Rotas que NÃO exigem token. Todo o resto exige "Authorization: Bearer <token>".
+    # Só o login é público: sem ele ninguém conseguiria obter o primeiro token.
+    public-routes:
+      - method: POST
+        path: /api/user/auth/login
+
+# -----------------------------------------------------------------------------
+# Actuator: deixa disponível apenas o endpoint de saúde (/actuator/health).
+# -----------------------------------------------------------------------------
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health

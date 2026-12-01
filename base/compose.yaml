@@ -1,9 +1,24 @@
+# =============================================================================
+# Sobe o gateway em um contêiner Docker.
+#   docker compose up --build
+#
+# Os microsserviços continuam rodando fora deste compose (cada um no seu repositório).
+# Dentro do contêiner, "localhost" é o próprio contêiner. Por isso o padrão aponta
+# para host.docker.internal, que no Docker Desktop significa "a máquina host".
+# =============================================================================
 services:
-  postgres:
-    image: 'postgres:latest'
+  gateway:
+    build: .
+    container_name: easyeats-gateway
     environment:
-      - 'POSTGRES_DB=mydatabase'
-      - 'POSTGRES_PASSWORD=secret'
-      - 'POSTGRES_USER=myuser'
+      USER_SERVICE_URL: ${USER_SERVICE_URL:-http://host.docker.internal:8081}
+      PRODUCT_SERVICE_URL: ${PRODUCT_SERVICE_URL:-http://host.docker.internal:8082}
+      CLIENT_SERVICE_URL: ${CLIENT_SERVICE_URL:-http://host.docker.internal:8084}
+      # Precisa ser o mesmo JWT_SECRET do serviço user. Vazio = usa o padrão de desenvolvimento.
+      JWT_SECRET: ${JWT_SECRET:-U+yveIB10NHfNWq8XwIPI9/8Q7iW+RzPNPb3zgAkKgk=}
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:4200}
+    extra_hosts:
+      # Faz host.docker.internal funcionar também no Docker do Linux.
+      - "host.docker.internal:host-gateway"
     ports:
-      - '5432'
+      - "${GATEWAY_PORT:-8080}:8080"
